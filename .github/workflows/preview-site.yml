@@ -1,0 +1,61 @@
+name: Preview the site
+
+# Cloudflare Workers Builds deploys `site` itself and has no way to build only the pull requests
+# aimed at it, so this uploads a preview version of the Worker for each one instead. The live
+# site is untouched: a version upload with an alias is not a deployment.
+on:
+  pull_request:
+    branches: [site]
+
+permissions:
+  contents: read
+  packages: read
+  pull-requests: write
+
+concurrency:
+  group: preview-site-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # A fork's pull request gets no secrets, so it could never upload.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run build
+
+      - name: Upload a preview version
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          bunx wrangler versions upload \
+            --preview-alias "pr-${{ github.event.pull_request.number }}" \
+            --message "PR #${{ github.event.pull_request.number }} at ${GITHUB_SHA::7}" | tee upload.log
+          url=$(grep -oE 'https://pr-[0-9]+-[^ ]+\.workers\.dev' upload.log | head -n1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Link the preview on the pull request
+        if: steps.upload.outputs.url != ''
+        uses: actions/github-script@v7
+        env:
+          URL: ${{ steps.upload.outputs.url }}
+        with:
+          script: |
+            const marker = '<!-- site-preview -->';
+            const body = `${marker}\nPreview of this pull request: ${process.env.URL}\n\nBuilt from ${context.sha.slice(0, 7)}. It updates on every push.`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const mine = comments.find((c) => c.body?.startsWith(marker));
+            if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
