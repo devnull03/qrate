@@ -265,14 +265,23 @@ impl CurrentProject {
     }
 }
 
+#[cfg(not(target_family = "wasm"))]
+pub(crate) type Conn = Connection;
+#[cfg(target_family = "wasm")]
+pub(crate) use crate::web::Conn;
+
 /// Opens a `.qrate` read-write with the pragmas every connection wants:
 /// DELETE journaling (also converts any WAL-era file back, which removes its
 /// stale `-wal`/`-shm` siblings), FULL synchronous — the durable setting for
 /// rollback journals; NORMAL is only equivalent under WAL — and a busy
 /// timeout so a transient AV/indexer file lock retries instead of surfacing
 /// as SQLITE_BUSY.
-pub(crate) fn open_rw(path: &Path) -> Result<Connection> {
-    let conn = Connection::open(path).with_context(|| format!("Open project at {path:?}"))?;
+pub(crate) fn open_rw(path: &Path) -> Result<Conn> {
+    #[cfg(not(target_family = "wasm"))]
+    let conn = Connection::open(path);
+    #[cfg(target_family = "wasm")]
+    let conn = Conn::open_with_flags(path, rusqlite::OpenFlags::default());
+    let conn = conn.with_context(|| format!("Open project at {path:?}"))?;
     conn.busy_timeout(Duration::from_secs(5))
         .context("Set busy timeout")?;
     conn.pragma_update(None, "journal_mode", "DELETE")
@@ -283,8 +292,8 @@ pub(crate) fn open_rw(path: &Path) -> Result<Connection> {
 }
 
 /// Read-only open; no journal-mode change (that needs a write handle).
-pub(crate) fn open_ro(path: &Path) -> Result<Connection> {
-    let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+pub(crate) fn open_ro(path: &Path) -> Result<Conn> {
+    let conn = Conn::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
         .with_context(|| format!("Open project at {path:?}"))?;
     conn.busy_timeout(Duration::from_secs(5))
         .context("Set busy timeout")?;
@@ -519,7 +528,8 @@ pub fn read_setting(path: &Path, key: &str) -> Result<Option<String>> {
 /// layout, window bounds — per drag event) should go through
 /// [`queue_write`] instead so the UI thread never blocks on file I/O.
 pub fn write_setting(path: &Path, key: &str, value: &str) -> Result<()> {
-    write_queued(&open_rw(path)?, key, Some(value))
+    let conn = open_rw(path)?;
+    write_queued(&conn, key, Some(value))
 }
 
 /// One queued write, on `conn`. `None` removes a `__settings` key — a key with no row is already
@@ -1153,7 +1163,7 @@ pub fn save_changes<S: AsRef<str>>(
 
 /// The whole-table half of [`save_dataset`] and [`save_changes`]: drop and recreate.
 fn rewrite_dataset<S: AsRef<str>>(
-    mut conn: Connection,
+    mut conn: Conn,
     headers: &[S],
     row_ids: &[RowId],
     rows: &[Vec<S>],

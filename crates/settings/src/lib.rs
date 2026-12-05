@@ -11,6 +11,8 @@ pub mod os_open;
 pub mod path_picker;
 pub mod plugins;
 pub mod project;
+#[cfg(target_family = "wasm")]
+pub mod web;
 
 mod db;
 

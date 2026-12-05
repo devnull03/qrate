@@ -163,7 +163,25 @@ pub fn register_global_handlers(cx: &mut App) {
     capability::init(cx);
     table::init_capabilities(cx);
     cx.on_action(|_: &Save, cx| {
-        if let Err(error) = table::save_now(cx)
+        let saved = table::save_now(cx);
+        // The tab's copy is saved; this writes it to the user's file, or downloads it.
+        #[cfg(target_family = "wasm")]
+        if saved.is_ok()
+            && let Some(file) = cx
+                .try_global::<settings::project::CurrentProject>()
+                .map(|project| project.file.clone())
+        {
+            cx.spawn(async move |_| {
+                if let Err(error) = settings::web::save(&file, true).await {
+                    log::error!(
+                        "could not save {} out of the browser: {error:#}",
+                        file.display()
+                    );
+                }
+            })
+            .detach();
+        }
+        if let Err(error) = saved
             && let Some(window) = cx.active_window()
         {
             window

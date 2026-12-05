@@ -137,6 +137,25 @@ aliases. What it settled:
   `project-wizard/src/launcher.rs` and `wizard.rs` that use `cx.prompt_for_paths` go through it on
   wasm.
 
+**M2 progress (storage layer in; not yet exercised in a browser).** What it settled:
+- **No byte-taking branch was needed.** On wasm, rusqlite's SQLite (`sqlite-wasm-rs`) uses an
+  in-memory VFS by default, keyed by filename. `settings::web::import` copies a picked file into
+  it under `/browser/<name>`, and every `Path`-taking function in `settings` works on that copy.
+- **The browser's SQLite is built with `SQLITE_THREADSAFE=0`** and the VFS keeps its files in a
+  `RefCell`. `settings::web::Turn` is a re-entrant spin lock that every connection holds, so one
+  thread at a time reaches SQLite. It spins instead of parking, because the main thread may not
+  block.
+- A read-write connection marks its file changed when it closes. `settings::web::autosave` copies
+  changed files back to their `FileSystemFileHandle` once a second, and arms a `beforeunload`
+  warning. Where the browser has no File System Access API, nothing is written until Save, which
+  downloads the file.
+- `AppSettings` live in `localStorage`, saved synchronously on the main thread.
+- The JS calls go through `js_sys::Reflect`, because `showOpenFilePicker` and friends are behind
+  `web_sys_unstable_apis`.
+- Still to do: recent projects (handles in IndexedDB), new projects, imports, and booting the real
+  app in `crates/web`, which still renders the M0 spike. That last one is what lets a Playwright
+  check open, edit and save a fixture.
+
 ### Phase 3 — single-window shell
 - `window-wrapper` registry: on wasm, "open window X" mounts X as a full-window view or a `Dialog`
   inside the one `Root`. Affected: launcher, wizard, about, plugin marketplace, settings, pop-out

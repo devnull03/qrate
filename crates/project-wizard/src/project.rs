@@ -43,7 +43,11 @@ pub fn name_taken(save_dir: &str, name: &str) -> bool {
 /// Loads the `.qrate` at `file` and makes it the app-wide current project
 /// (what the table and workspace read). Returns the project's display name.
 pub fn open_project(file: &Path, cx: &mut gpui::App) -> anyhow::Result<String> {
-    anyhow::ensure!(file.exists(), "no project file at {}", file.display());
+    #[cfg(not(target_family = "wasm"))]
+    let exists = file.exists();
+    #[cfg(target_family = "wasm")]
+    let exists = settings::web::exists(file);
+    anyhow::ensure!(exists, "no project file at {}", file.display());
     let data = settings::project::load_project_file(file)?;
     let project = settings::project::CurrentProject {
         file: file.to_path_buf(),

@@ -665,6 +665,8 @@ fn main() {
             )),
         });
         settings::dirty::init(cx);
+        #[cfg(target_family = "wasm")]
+        settings::web::autosave(cx);
         // Here and only here: past the single-instance hand-off, before any tier loads a part.
         components::init(cx);
         components::found_by(components::ComponentId::Pdfium, preview::pdfium_found, cx);

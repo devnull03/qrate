@@ -6,20 +6,20 @@
 //! - Includes optional main window size and display for restore on launch (not position).
 //! - JSON includes `settings_version` for forward-compatible migrations.
 
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+#[cfg(not(target_family = "wasm"))]
+use std::time::Duration;
+use std::{collections::HashMap, path::PathBuf};
 
 use anyhow::{Context as _, Result};
 use gpui::{BackgroundExecutor, SharedString};
+#[cfg(not(target_family = "wasm"))]
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use super::{AppSettings, MainWindowBounds, SETTINGS_SCHEMA_VERSION, Val};
 
 const APP_DIR: &str = "qrate";
+#[cfg(not(target_family = "wasm"))]
 const DB_FILE: &str = "settings.sqlite3";
 const SETTINGS_KEY: &str = "app_settings_v1";
 
@@ -93,11 +93,13 @@ pub fn data_dir() -> Option<PathBuf> {
     dirs::data_local_dir().map(|base| base.join(APP_DIR))
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn db_path() -> Result<PathBuf> {
     let base = data_dir().context("Failed to resolve local data dir")?;
     Ok(base.join(DB_FILE))
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn ensure_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         r#"
@@ -111,7 +113,8 @@ fn ensure_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn open_db(path: &Path) -> Result<Connection> {
+#[cfg(not(target_family = "wasm"))]
+fn open_db(path: &std::path::Path) -> Result<Connection> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).with_context(|| format!("Create dir {parent:?}"))?;
     }
@@ -120,17 +123,56 @@ fn open_db(path: &Path) -> Result<Connection> {
     Ok(conn)
 }
 
-pub fn load_app_settings() -> Result<AppSettings> {
+#[cfg(not(target_family = "wasm"))]
+fn read_json() -> Result<Option<String>> {
     let path = db_path()?;
     let conn = open_db(&path)?;
-    let json: Option<String> = conn
-        .query_row(
-            "SELECT json FROM settings_kv WHERE key = ?1",
-            params![SETTINGS_KEY],
-            |row| row.get(0),
-        )
-        .optional()
-        .context("Query settings")?;
+    conn.query_row(
+        "SELECT json FROM settings_kv WHERE key = ?1",
+        params![SETTINGS_KEY],
+        |row| row.get(0),
+    )
+    .optional()
+    .context("Query settings")
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn write_json(json: &str) -> Result<()> {
+    let path = db_path()?;
+    let conn = open_db(&path)?;
+    conn.execute(
+        "INSERT INTO settings_kv(key, json) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET json = excluded.json",
+        params![SETTINGS_KEY, json],
+    )
+    .context("Upsert settings row")?;
+    Ok(())
+}
+
+#[cfg(target_family = "wasm")]
+fn read_json() -> Result<Option<String>> {
+    let storage = crate::web::local_storage()?;
+    let get: js_sys::Function = js_sys::Reflect::get(&storage, &"getItem".into())
+        .map_err(|error| anyhow::anyhow!("{error:?}"))?
+        .into();
+    let value = get
+        .call1(&storage, &SETTINGS_KEY.into())
+        .map_err(|error| anyhow::anyhow!("could not read settings: {error:?}"))?;
+    Ok(value.as_string())
+}
+
+#[cfg(target_family = "wasm")]
+fn write_json(json: &str) -> Result<()> {
+    let storage = crate::web::local_storage()?;
+    let set: js_sys::Function = js_sys::Reflect::get(&storage, &"setItem".into())
+        .map_err(|error| anyhow::anyhow!("{error:?}"))?
+        .into();
+    set.call2(&storage, &SETTINGS_KEY.into(), &json.into())
+        .map_err(|error| anyhow::anyhow!("could not save settings: {error:?}"))?;
+    Ok(())
+}
+
+pub fn load_app_settings() -> Result<AppSettings> {
+    let json = read_json()?;
 
     let Some(json) = json else {
         log::debug!("settings: no persisted app settings found");
@@ -154,14 +196,8 @@ pub fn flush_app_settings(settings: &AppSettings) -> Result<()> {
 }
 
 fn save_app_settings_snapshot(snapshot: PersistSettings) -> Result<()> {
-    let path = db_path()?;
-    let conn = open_db(&path)?;
     let json = serde_json::to_string(&snapshot).context("Serialize settings")?;
-    conn.execute(
-        "INSERT INTO settings_kv(key, json) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET json = excluded.json",
-        params![SETTINGS_KEY, json],
-    )
-    .context("Upsert settings row")?;
+    write_json(&json)?;
     log::debug!(
         "settings: saved app snapshot keys={}",
         snapshot.values.len()
@@ -171,11 +207,13 @@ fn save_app_settings_snapshot(snapshot: PersistSettings) -> Result<()> {
 
 /// Background writer handle. Call `enqueue_save` on every mutation; writes are debounced, and the
 /// quit path calls [`flush_app_settings`] instead of waiting the debounce out.
+#[cfg(not(target_family = "wasm"))]
 #[derive(Clone)]
 pub struct SettingsWriter {
     tx: async_channel::Sender<PersistSettings>,
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl SettingsWriter {
     pub fn start(executor: &BackgroundExecutor) -> Self {
         let (tx, rx) = async_channel::unbounded::<PersistSettings>();
@@ -204,6 +242,25 @@ impl SettingsWriter {
     pub fn enqueue_save(&self, settings: &AppSettings) {
         if self.tx.try_send(PersistSettings::from(settings)).is_err() {
             log::error!("settings: app writer is unavailable");
+        }
+    }
+}
+
+/// `localStorage` is synchronous and main-thread only, which is where settings change, so the
+/// browser saves each change as it happens instead of on a background task.
+#[cfg(target_family = "wasm")]
+#[derive(Clone)]
+pub struct SettingsWriter;
+
+#[cfg(target_family = "wasm")]
+impl SettingsWriter {
+    pub fn start(_: &BackgroundExecutor) -> Self {
+        Self
+    }
+
+    pub fn enqueue_save(&self, settings: &AppSettings) {
+        if let Err(error) = save_app_settings_snapshot(PersistSettings::from(settings)) {
+            log::error!("settings: failed to save app snapshot: {error:#}");
         }
     }
 }

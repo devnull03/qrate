@@ -161,7 +161,11 @@ impl Launcher {
             move |this, window, cx| match project::open_project(std::path::Path::new(&path), cx) {
                 Ok(name) => {
                     settings::dirty::clear(settings::dirty::PROJECT_DATA, cx);
+                    // A browser copy is gone on reload, so it is not offered again.
+                    #[cfg(not(target_family = "wasm"))]
                     recent::record_opened(name, path, cx);
+                    #[cfg(target_family = "wasm")]
+                    let _ = (name, path);
                     if let Some(hooks) = cx.try_global::<LauncherHooks>().copied() {
                         (hooks.open_main_window)(cx);
                     }
@@ -175,7 +179,29 @@ impl Launcher {
         );
     }
 
+    /// "Open other…" in the browser: the file is copied into the tab and saved back to it.
+    #[cfg(target_family = "wasm")]
+    fn open_other(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.spawn_in(window, async move |this, cx| {
+            let opened = match settings::web::pick_project().await {
+                Ok(None) => return,
+                Ok(Some(picked)) => picked.import(),
+                Err(error) => Err(error),
+            };
+            this.update_in(cx, |this, window, cx| match opened {
+                Ok(path) => this.open_project_file(path.to_string_lossy().into_owned(), window, cx),
+                Err(e) => {
+                    this.error = Some(format!("Couldn't open that project — {e:#}").into());
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// "Open other…" — pick a `.qrate` file anywhere on disk.
+    #[cfg(not(target_family = "wasm"))]
     fn open_other(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let receiver = cx.prompt_for_paths(PathPromptOptions {
             files: true,
