@@ -27,7 +27,7 @@ rustflags = [
 ]
 
 [alias]
-# Nightly only: `cargo +nightly wasm-check -p app`.
+# Nightly only: `cargo +nightly wasm-check -p web`.
 wasm-check = "check --target wasm32-unknown-unknown -Zbuild-std=std,panic_abort"
 wasm-build = "build --target wasm32-unknown-unknown -Zbuild-std=std,panic_abort"
 

@@ -17,7 +17,7 @@ ZCCACHE_PATH_REMAP= cargo clippy --workspace --all-targets -- -D warnings -A dea
 cargo test --workspace
 # The browser build needs nightly (see docs/dev/web-support-plan.md); CI's `wasm` job runs it.
 if rustup toolchain list | grep -q '^nightly'; then
-  CARGO_TARGET_DIR="${CARGO_TARGET_DIR}-wasm" cargo +nightly wasm-check -p app -p web
+  CARGO_TARGET_DIR="${CARGO_TARGET_DIR}-wasm" cargo +nightly wasm-check -p web
 else
   echo "skipping the wasm32 check: install it with rustup toolchain install nightly -c rust-src -t wasm32-unknown-unknown" >&2
 fi

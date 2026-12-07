@@ -4,7 +4,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
+
+use web_time::SystemTime;
 
 use anyhow::{Context as _, Result, bail, ensure};
 use base64::{

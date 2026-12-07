@@ -2491,7 +2491,7 @@ fn column_picker(
         {
             let on = on.clone();
             move |values: &[SharedString], cx: &mut App| {
-                let started = std::time::Instant::now();
+                let started = web_time::Instant::now();
                 // Re-read the columns rather than capturing them: this closure outlives the
                 // project whose headers built it.
                 let Some(current) = cx.try_global::<CurrentProject>().map(column_items) else {

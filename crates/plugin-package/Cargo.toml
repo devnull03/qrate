@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+web-time.workspace = true
 anyhow.workspace = true
 base64.workspace = true
 ed25519-dalek.workspace = true

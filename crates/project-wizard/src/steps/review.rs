@@ -411,7 +411,11 @@ impl ProjectWizard {
                 if let Some(hooks) = cx.try_global::<launcher::LauncherHooks>().copied() {
                     (hooks.open_main_window)(cx);
                 }
-                window.remove_window();
+                window_wrapper::WindowRegistry::close(
+                    crate::wizard::WIZARD_WINDOW_KIND,
+                    window,
+                    cx,
+                );
             }
             Err(e) => {
                 self.name_error = Some(format!("Couldn't create the project — {e}").into());

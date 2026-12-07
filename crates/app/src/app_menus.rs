@@ -121,7 +121,7 @@ pub fn install(cx: &mut gpui::App) {
 }
 
 fn app_menus(cx: &gpui::App) -> Vec<Menu> {
-    vec![
+    let menus = vec![
         Menu {
             name: "File".into(),
             disabled: false,
@@ -324,5 +324,23 @@ fn app_menus(cx: &gpui::App) -> Vec<Menu> {
                 MenuItem::action(format!("Version {}", env!("CARGO_PKG_VERSION")), OpenAbout),
             ],
         },
-    ]
+    ];
+    #[cfg(target_family = "wasm")]
+    let menus = without_desktop_items(menus);
+    menus
+}
+
+/// A tab is closed by the browser, not by qrate, and has no folders to reveal.
+#[cfg(target_family = "wasm")]
+fn without_desktop_items(mut menus: Vec<Menu>) -> Vec<Menu> {
+    let desktop = [Quit.name(), OpenPluginsFolder.name(), OpenLogsFolder.name()];
+    for menu in &mut menus {
+        menu.items.retain(|item| {
+            !matches!(item, MenuItem::Action { action, .. } if desktop.contains(&action.name()))
+        });
+        if matches!(menu.items.last(), Some(MenuItem::Separator)) {
+            menu.items.pop();
+        }
+    }
+    menus
 }

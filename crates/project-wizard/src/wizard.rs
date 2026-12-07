@@ -482,7 +482,7 @@ impl ProjectWizard {
             (_, WizardStep::Name) => {
                 // Back to the launcher: close this window and show it again.
                 launcher::open_launcher_window(cx);
-                window.remove_window();
+                WindowRegistry::close(WIZARD_WINDOW_KIND, window, cx);
                 return;
             }
             (_, WizardStep::Files) => WizardStep::Name,
@@ -690,31 +690,34 @@ pub fn open_project_wizard_seeded(
 
     // Open synchronously: gpui quits when the window list is empty (non-macOS), so a window
     // spawned from an async task would leave a zero-window gap that kills the app mid-transition.
-    if let Ok(window_handle) = cx.open_window(window_options, |window, cx| {
-        let view = cx.new(|cx| {
-            let mut wizard = ProjectWizard::new(entry_kind, window, cx);
-            if let Some(path) = spreadsheet {
-                wizard.set_local_path(path, cx);
-            }
-            if !paths.is_empty() {
-                if entry_kind == EntryKind::Blank
-                    && let [path] = paths.as_slice()
-                    && path.is_dir()
-                    && let Some(name) = path.file_name().and_then(|name| name.to_str())
-                {
-                    wizard.name_input.update(cx, |input, cx| {
-                        input.set_value(name, window, cx);
-                    });
-                    wizard.validate_name(cx);
+    WindowRegistry::open(
+        WIZARD_WINDOW_KIND,
+        window_options,
+        move |window, cx| {
+            let view = cx.new(|cx| {
+                let mut wizard = ProjectWizard::new(entry_kind, window, cx);
+                if let Some(path) = spreadsheet {
+                    wizard.set_local_path(path, cx);
                 }
-                wizard.set_import_paths(paths, cx);
-            }
-            wizard
-        });
-        cx.new(|cx| Root::new(view, window, cx))
-    }) {
-        WindowRegistry::register(WIZARD_WINDOW_KIND, window_handle.into(), cx);
-    }
+                if !paths.is_empty() {
+                    if entry_kind == EntryKind::Blank
+                        && let [path] = paths.as_slice()
+                        && path.is_dir()
+                        && let Some(name) = path.file_name().and_then(|name| name.to_str())
+                    {
+                        wizard.name_input.update(cx, |input, cx| {
+                            input.set_value(name, window, cx);
+                        });
+                        wizard.validate_name(cx);
+                    }
+                    wizard.set_import_paths(paths, cx);
+                }
+                wizard
+            });
+            view.into()
+        },
+        cx,
+    );
 }
 
 /// Small bordered, clickable "radio card" used for the entry-kind picker,

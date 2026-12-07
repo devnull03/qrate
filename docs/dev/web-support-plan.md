@@ -103,7 +103,7 @@ What the spike settled:
   Copy Debug Info keeps working from an in-memory ring buffer.
 - Gate: `cargo check --target wasm32-unknown-unknown -p table -p workspace -p app`.
 
-**M1 result (done — #159).** `cargo +nightly wasm-check -p app -p web` passes, and CI runs it
+**M1 result (done — #159).** `cargo +nightly wasm-check -p app -p web` passed (now `-p web`), and CI runs it
 as the `wasm` job (`scripts/ci.sh` too, when nightly is installed). The nightly flags live in
 `.cargo/config.toml` under `[target.wasm32-unknown-unknown]`, with `wasm-check`/`wasm-build`
 aliases. What it settled:
@@ -164,6 +164,26 @@ aliases. What it settled:
   stay as they are.
 - Quit, restart and the update flow are hidden on wasm. The `beforeunload` prompt turns on while
   there are unsaved changes.
+
+**M3 result (the real app runs in a tab).** `crates/web` now launches the app instead of the M0
+spike, and Playwright drove it in headless Chromium: the launcher draws, a `.qrate` picked through
+the file input opens into the real table, a cell edit sticks, and Save downloads a file holding it.
+- **`app` is a library plus a thin binary.** `app::launch` is everything after gpui starts; the
+  desktop `main.rs` keeps the arguments, the single-instance hand-off and OS open requests, which a
+  tab does not have. CI checks `-p web`, which covers `app`'s library.
+- **One window, many pages.** `WindowRegistry::open` makes a real window on the desktop. In a tab
+  the first call opens the only window and every kind becomes a page of a `Stage` inside it, the
+  frontmost shown; `close` removes the page. A page is built on the next effect cycle, because
+  callers are usually inside an update of that same window.
+- The in-window menu bar was already drawn off macOS. The web drops Quit, the plugin and log folder
+  items, the updater (its status says the page updates on reload) and `app_control`.
+- **Found by booting it:** `std::time::Instant::now` and `SystemTime::now` panic in a tab, so the
+  workspace uses `web-time`; the bundled SQLite C must be compiled with atomics to join the shared
+  memory (`scripts/web.sh` sets the `CFLAGS`); and gpui-component's icons are fetched from
+  `<origin>/assets/icons`, which `web.sh` now copies into the bundle.
+- **Not yet:** the pop-out viewer still asks for a second window and only logs an error;
+  headless Chromium's WebGPU loses its device, so the check forces the WebGL2 fallback; the
+  launcher's copy ("Projects live on this computer") is still the desktop's.
 
 ### Phase 4 — files, folders and watching
 - Folder-backed projects use `showDirectoryPicker` (Chromium only). Put a `ProjectRoot` seam in

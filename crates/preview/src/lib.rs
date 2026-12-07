@@ -169,7 +169,7 @@ impl Asset for Preview {
             executor
                 .spawn(async move {
                     let _decoding = decoding;
-                    let started = std::time::Instant::now();
+                    let started = web_time::Instant::now();
                     let image = render(&path, max_edge, page, turns);
                     log::debug!(
                         "preview: {} page {page} turned {turns} at {max_edge}px took {:?}",

@@ -29,7 +29,7 @@ thread_local! {
 }
 
 /// Finder's Services menu calls this provider for the selected folder.
-pub(crate) fn register(sender: async_channel::Sender<String>) {
+pub fn register(sender: async_channel::Sender<String>) {
     if REQUESTS.set(sender).is_err() {
         return;
     }

@@ -74,7 +74,7 @@ problem — read the `--check` diff and apply it by hand rather than fighting th
 
 | Crate | What it is |
 |---|---|
-| `app` | the binary — `main`, menu bar, actions/keybindings, theming, logging, export entry points |
+| `app` | the composition root — `launch` (in `lib.rs`), menu bar, actions/keybindings, theming, logging, export entry points. `main.rs` is the desktop shell around it: arguments, single-instance hand-off, OS open requests |
 | `agent-runtime` | the bundled Pi executable contract, isolated profile, and restricted PTY/session |
 | `table` | the spreadsheet grid: delegate, cell editing, undo history, filters, notes, photos, file links |
 | `workspace` | panel hosting — the panel registry, dock buttons, image viewer, the dock skin, and `extension` (how another crate draws over the centre or reacts to the view) |
@@ -97,7 +97,7 @@ problem — read the `--check` diff and apply it by hand rather than fighting th
 | `preview` | turns a linked file into pixels — the format ladder and the thumbnail cache. Native decoders (PDF, video, RAW) belong here so they never reach `table` |
 | `visual-search` | CLIP on the CPU through candle (pure Rust) and its pinned weights download. No gpui — `table::visual` owns the index job, the search bar, and "Find similar items", and stores the vectors in the project's `.qrate` (`__visual_index`). Weights live in `<data dir>/models`, never in the install |
 | `fetch` | one HTTP round trip over gpui's `HttpClient` — reqwest on the desktop (installed in `app`), `fetch` in the browser. Every crate that talks to a server goes through it, except `plugin-host` (Lua's `http.get` must stay blocking) and `updater` (desktop-only downloads) |
-| `web` | the browser entry point: a wasm `cdylib` built and served by `scripts/web.sh`. See `docs/dev/web-support-plan.md` |
+| `web` | the browser entry point: a wasm `cdylib` that runs `app::launch` in gpui's web platform, built and served by `scripts/web.sh`. See `docs/dev/web-support-plan.md` |
 | `ai` | two halves: `agent.rs` is the *shipped* external-agent contract (see `AGENTS.md`); the rest is traits + Cohere/mock providers for planned AI review/embedding, deliberately unfinished |
 
 ## Project Status Tracking
@@ -163,6 +163,15 @@ path, not a pass. Run the script before trusting a green PDF/video test.
 
 `scripts/installer.nsi` and `scripts/bundle-mac.sh` pick both binaries up from beside the built
 executable, optionally — a package built without them installs a working, degraded qrate.
+
+## Browser-safe code
+
+The app also runs in a browser (`crates/web`), where some of std panics instead of failing:
+
+- **Clocks:** `web_time::Instant` and `web_time::SystemTime::now()`, never `std::time`'s — std's
+  are the same type on the desktop and a panic in a tab. `Duration` stays std.
+- **Windows:** open and close them through `window_wrapper::WindowRegistry::open`/`close`, never
+  `cx.open_window` or `window.remove_window()` — a tab has one window, which cannot be reopened.
 
 ## Logging
 

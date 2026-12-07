@@ -1,13 +1,13 @@
-//! The browser entry point. Phase 0 of the web port: proves gpui and gpui-component render from
-//! this workspace before any qrate crate is made to compile for wasm.
+//! The browser entry point: the real app, launched into gpui's web platform. `scripts/web.sh`
+//! builds and serves it; `docs/dev/web-support-plan.md` says what the browser cannot do yet.
 #![cfg(target_family = "wasm")]
 
 use std::borrow::Cow;
 
-use gpui::*;
-use gpui_component::{ActiveTheme as _, Root, StyledExt as _, h_flex, v_flex};
+use gpui::ApplicationHandle;
 use wasm_bindgen::prelude::*;
 
+/// A tab has no system fonts to fall back on, so the UI face ships in the bundle.
 const FONTS: [&[u8]; 2] = [
     include_bytes!("../fonts/IBMPlexSans-Regular.ttf"),
     include_bytes!("../fonts/IBMPlexSans-SemiBold.ttf"),
@@ -17,52 +17,30 @@ thread_local! {
     static APP: std::cell::OnceCell<ApplicationHandle> = const { std::cell::OnceCell::new() };
 }
 
-struct Spike;
-
-impl Render for Spike {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        v_flex()
-            .size_full()
-            .p_4()
-            .gap_2()
-            .bg(theme.background)
-            .text_color(theme.foreground)
-            .font_family("IBM Plex Sans")
-            .child(
-                div()
-                    .text_xl()
-                    .font_semibold()
-                    .child("qrate in the browser"),
-            )
-            .children((1..=5).map(|row| {
-                h_flex()
-                    .gap_4()
-                    .border_b_1()
-                    .border_color(theme.border)
-                    .child(format!("Row {row}"))
-                    .child(format!("Item title {row}"))
-            }))
-    }
-}
-
 #[wasm_bindgen(start)]
 pub fn start() {
     gpui_platform::web_init();
+    // The browser never hands qrate a file to open, so nothing sends on this channel.
+    let (_, open_requests) = async_channel::unbounded();
+    // gpui-component fetches its icons from `<origin>/assets/icons`, and needs the origin spelled out.
+    let origin = web_sys::window()
+        .and_then(|window| window.location().origin().ok())
+        .unwrap_or_default();
     let handle = gpui_platform::application()
-        .with_assets(gpui_component_assets::Assets::default())
-        .run_embedded(|cx| {
+        .with_assets(app::assets::Assets(gpui_component_assets::Assets::new(
+            origin,
+        )))
+        .run_embedded(move |cx| {
             let fonts = FONTS.iter().map(|bytes| Cow::Borrowed(*bytes)).collect();
             if let Err(error) = cx.text_system().add_fonts(fonts) {
                 log::error!("web: could not register the bundled fonts: {error:#}");
             }
-            gpui_component::init(cx);
-            if let Err(error) = cx.open_window(WindowOptions::default(), |window, cx| {
-                let view = cx.new(|_| Spike);
-                cx.new(|cx| Root::new(view, window, cx))
-            }) {
-                log::error!("web: could not open the browser window: {error:#}");
-            }
+            let launch = app::Launch {
+                initial_target: None,
+                onboarding_preview: false,
+                open_requests,
+            };
+            app::launch(launch, cx);
         });
     APP.with(|app| app.set(handle).ok());
 }

@@ -16,7 +16,9 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use diagnostics::{ColumnInfo, ColumnValidator, ColumnValues, Severity};
 use gpui::SharedString;
@@ -2227,7 +2229,7 @@ mod tests {
         // stem already fetched, and narrowing it happens in Lua. Timed rather than counted because
         // the difference is three orders of magnitude — anything near a network round trip here
         // means the memo stopped working and every keystroke is hitting the server again.
-        let started = std::time::Instant::now();
+        let started = web_time::Instant::now();
         let narrowed = ask("Still");
         let elapsed = started.elapsed();
         assert!(

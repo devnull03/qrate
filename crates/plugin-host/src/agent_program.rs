@@ -4,7 +4,9 @@
 //! an immutable snapshot userdata, no ambient I/O, and fixed resource/output budgets.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use gpui::SharedString;
 use serde_json::Value as Json;

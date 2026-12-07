@@ -11,7 +11,7 @@ use gpui_component::collapsible::Collapsible;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{
-    ActiveTheme as _, Disableable as _, Root, Sizable as _, StyledExt as _, TitleBar, h_flex,
+    ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, TitleBar, h_flex,
     label::Label, v_flex,
 };
 use plugin_package::{
@@ -456,7 +456,7 @@ impl MarketplaceWindow {
         if self.embedded {
             self.status = Some(format!("{name} {} installed and enabled.", receipt.version).into());
         } else {
-            window.remove_window();
+            WindowRegistry::close(MARKETPLACE_WINDOW_KIND, window, cx);
         }
     }
 }
@@ -763,11 +763,14 @@ fn open_marketplace(direct: bool, target: Option<InstallTarget>, cx: &mut gpui::
         window_min_size: Some(size(px(400.0), px(300.0))),
         ..TitleBar::window_options()
     };
-    if let Ok(handle) = cx.open_window(options, |window, cx| {
-        let view = cx.new(|cx| MarketplaceWindow::new(direct, target, false, window, cx));
-        cx.set_global(MarketplaceHandle(view.downgrade()));
-        cx.new(|cx| Root::new(view, window, cx))
-    }) {
-        WindowRegistry::register(MARKETPLACE_WINDOW_KIND, handle.into(), cx);
-    }
+    WindowRegistry::open(
+        MARKETPLACE_WINDOW_KIND,
+        options,
+        move |window, cx| {
+            let view = cx.new(|cx| MarketplaceWindow::new(direct, target, false, window, cx));
+            cx.set_global(MarketplaceHandle(view.downgrade()));
+            view.into()
+        },
+        cx,
+    );
 }

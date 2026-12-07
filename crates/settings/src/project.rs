@@ -356,8 +356,8 @@ pub fn create_project_file(path: &Path, spec: &ProjectSpec<'_>) -> Result<()> {
     .context("Create schema")?;
     conn.execute_batch(NOTES_DDL).context("Create __notes")?;
 
-    let created_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let created_at = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let mut settings: Vec<(&str, String)> = vec![

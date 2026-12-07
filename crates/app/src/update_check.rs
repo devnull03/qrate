@@ -64,6 +64,9 @@ fn no_update_status(manual: bool) -> UpdateStatus {
 }
 
 fn initial_status(development_build: bool, kind: Option<InstallKind>) -> UpdateStatus {
+    if cfg!(target_family = "wasm") {
+        return UpdateStatus::Disabled("The browser version updates when the page reloads".into());
+    }
     match (development_build, kind) {
         (true, _) => {
             UpdateStatus::Disabled("Development builds do not update automatically".into())

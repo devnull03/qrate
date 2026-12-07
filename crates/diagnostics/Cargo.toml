@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+web-time.workspace = true
 log.workspace = true
 gpui.workspace = true
 gpui-component.workspace = true

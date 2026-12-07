@@ -1,7 +1,9 @@
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;

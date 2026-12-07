@@ -1121,7 +1121,7 @@ pub fn save_now(cx: &mut App) -> Result<(), String> {
     let Some((file, state)) = save_target(cx) else {
         return Err("Couldn't save your changes: the project's table is unavailable.".into());
     };
-    let started = std::time::Instant::now();
+    let started = web_time::Instant::now();
     let columns = cx
         .global::<settings::project::CurrentProject>()
         .data

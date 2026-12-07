@@ -419,7 +419,7 @@ impl ProblemsPanel {
     }
 
     fn refresh(&mut self, cx: &App) {
-        let started = std::time::Instant::now();
+        let started = web_time::Instant::now();
         self.stale = false;
         let mut sources: Vec<SharedString> = Diagnostics::all(cx)
             .iter()

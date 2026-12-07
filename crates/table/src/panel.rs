@@ -457,7 +457,7 @@ impl TablePanel {
                 let project = cx.global::<settings::project::CurrentProject>();
                 let file = project.file.clone();
                 if this.loaded_project.as_ref() == Some(&file) {
-                    let started = std::time::Instant::now();
+                    let started = web_time::Instant::now();
                     this.state.update(cx, |state, cx| {
                         apply_settings(state.delegate_mut(), cx);
                         state.refresh(cx);

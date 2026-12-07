@@ -4,7 +4,7 @@
 //! `data-exchange` owns the protocol and knows nothing about settings; this module owns the three
 //! decisions that need `cx` — the opt-in gate, the credential resolution ladder, and the keychain.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use data_exchange::google::ClientCreds;
 use gpui::App;

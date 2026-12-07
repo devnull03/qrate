@@ -352,6 +352,7 @@ dependencies = [
  "tempfile",
  "updater",
  "url",
+ "web-time",
  "window-wrapper",
  "winresource",
  "workspace",
@@ -1103,6 +1104,7 @@ dependencies = [
  "serde",
  "serde_json",
  "settings",
+ "web-time",
 ]
 
 [[package]]
@@ -1207,6 +1209,7 @@ dependencies = [
  "serde",
  "serde_json",
  "settings",
+ "web-time",
 ]
 
 [[package]]
@@ -1315,6 +1318,7 @@ dependencies = [
  "settings",
  "strsim",
  "unicode-normalization",
+ "web-time",
 ]
 
 [[package]]
@@ -2008,6 +2012,7 @@ dependencies = [
  "gpui-pre",
  "log",
  "settings",
+ "web-time",
 ]
 
 [[package]]
@@ -6433,6 +6438,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "settings",
+ "web-time",
 ]
 
 [[package]]
@@ -6451,6 +6457,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "web-time",
  "zip 2.4.2",
 ]
 
@@ -6615,6 +6622,7 @@ dependencies = [
  "rodio",
  "symphonia",
  "tiff",
+ "web-time",
  "windows 0.62.2",
  "zip 2.4.2",
 ]
@@ -6675,6 +6683,7 @@ dependencies = [
  "serde_json",
  "settings",
  "tempfile",
+ "web-time",
  "window-wrapper",
 ]
 
@@ -8004,6 +8013,7 @@ dependencies = [
  "sqlite-wasm-rs",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-time",
 ]
 
 [[package]]
@@ -8830,6 +8840,7 @@ dependencies = [
  "settings",
  "sha2",
  "visual-search",
+ "web-time",
 ]
 
 [[package]]
@@ -10042,12 +10053,14 @@ dependencies = [
 name = "web"
 version = "0.7.0"
 dependencies = [
- "gpui-component",
+ "app",
+ "async-channel",
  "gpui-kit-assets",
  "gpui-pre",
  "gpui-pre-platform",
  "log",
  "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -10331,8 +10344,10 @@ checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 name = "window-wrapper"
 version = "0.7.0"
 dependencies = [
+ "anyhow",
  "gpui-component",
  "gpui-pre",
+ "log",
  "schemars",
  "serde",
 ]
@@ -11146,6 +11161,7 @@ dependencies = [
  "serde_json",
  "settings",
  "table",
+ "web-time",
 ]
 
 [[package]]

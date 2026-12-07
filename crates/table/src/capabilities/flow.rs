@@ -2,7 +2,9 @@
 //! following what the archivist does with the table and with your drafts.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use ai::agent::{PatchRow, Rename, RequestError, TableRevision};
 use capability::{Capability, Effect, Exposure, GrantedPath, Invocation};

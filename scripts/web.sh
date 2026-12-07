@@ -18,6 +18,8 @@ done
 dir=$([ "$profile" = dev ] && echo debug || echo release)
 
 export CARGO_TARGET_DIR=target/web
+# The bundled C (SQLite) joins a shared memory, so it needs the same features as the Rust.
+export CFLAGS_wasm32_unknown_unknown="-matomics -mbulk-memory -mmutable-globals"
 link_args=(--shared-memory --import-memory --max-memory=4294967296
   --export=__wasm_init_tls --export=__tls_size --export=__tls_align --export=__tls_base --export=__heap_base --export=__data_end)
 RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals ${link_args[*]/#/-C link-arg=}" \
@@ -28,6 +30,12 @@ out=dist/web
 rm -rf "$out" && mkdir -p "$out"
 wasm-bindgen "target/web/wasm32-unknown-unknown/$dir/web.wasm" --out-dir "$out" --target web
 cp crates/web/static/index.html "$out/"
+# gpui-component's icons are fetched from <origin>/assets/icons on the web instead of embedded.
+icons=$(cargo metadata --format-version 1 | python3 -Ic '
+import json, os, sys
+package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == "gpui-kit-assets")
+print(os.path.join(os.path.dirname(package["manifest_path"]), "assets", "icons"))')
+mkdir -p "$out/assets" && cp -r "$icons" "$out/assets/icons"
 
 if $serve; then
   port=${PORT:-8080}

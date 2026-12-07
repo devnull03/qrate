@@ -169,4 +169,4 @@ jobs:
           save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Check
-        run: cargo +nightly wasm-check -p app -p web
+        run: cargo +nightly wasm-check -p web

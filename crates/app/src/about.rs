@@ -3,7 +3,7 @@
 use gpui::*;
 use gpui_component::button::Button;
 use gpui_component::{
-    ActiveTheme, Root, Sizable as _, StyledExt as _, TitleBar, h_flex, label::Label, v_flex,
+    ActiveTheme, Sizable as _, StyledExt as _, TitleBar, h_flex, label::Label, v_flex,
 };
 use window_wrapper::WindowRegistry;
 
@@ -154,10 +154,13 @@ pub(crate) fn open_about_window(cx: &mut gpui::App) {
         window_min_size: Some(win_size),
         ..TitleBar::window_options()
     };
-    if let Ok(window_handle) = cx.open_window(window_options, |window, cx| {
-        let view = cx.new(|cx| AboutWindow::new(window, cx));
-        cx.new(|cx| Root::new(view, window, cx))
-    }) {
-        WindowRegistry::register(ABOUT_WINDOW_KIND, window_handle.into(), cx);
-    }
+    WindowRegistry::open(
+        ABOUT_WINDOW_KIND,
+        window_options,
+        move |window, cx| {
+            let view = cx.new(|cx| AboutWindow::new(window, cx));
+            view.into()
+        },
+        cx,
+    );
 }

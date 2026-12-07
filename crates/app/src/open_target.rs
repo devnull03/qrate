@@ -1,14 +1,14 @@
 use std::{ffi::OsStr, path::PathBuf};
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum OpenTarget {
+pub enum OpenTarget {
     Project(PathBuf),
     Folder(PathBuf),
     Plugin(String),
 }
 
 impl OpenTarget {
-    pub(crate) fn parse(argument: &OsStr) -> Option<Self> {
+    pub fn parse(argument: &OsStr) -> Option<Self> {
         let path = match argument.to_str() {
             Some(value) if value.starts_with("qrate://") => {
                 return match plugin_package::parse_install_link(value) {

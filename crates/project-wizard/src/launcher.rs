@@ -169,7 +169,7 @@ impl Launcher {
                     if let Some(hooks) = cx.try_global::<LauncherHooks>().copied() {
                         (hooks.open_main_window)(cx);
                     }
-                    window.remove_window();
+                    WindowRegistry::close(LAUNCHER_WINDOW_KIND, window, cx);
                 }
                 Err(e) => {
                     this.error = Some(format!("Couldn't open that project — {e}").into());
@@ -358,7 +358,7 @@ impl Launcher {
         wizard::open_project_wizard(entry_kind, cx);
         // Close the launcher while the wizard is up; `go_back` from the wizard's
         // first step reopens it. Without this it lingers behind the new project.
-        window.remove_window();
+        WindowRegistry::close(LAUNCHER_WINDOW_KIND, window, cx);
     }
 
     fn remove_recent(&mut self, path: String, cx: &mut Context<Self>) {
@@ -417,7 +417,7 @@ impl Launcher {
                                 material,
                                 cx,
                             );
-                            window.remove_window();
+                            WindowRegistry::close(LAUNCHER_WINDOW_KIND, window, cx);
                         })
                         .ok();
                     }
@@ -439,7 +439,7 @@ impl Launcher {
         }
         if paths.len() == 1 && path.is_dir() {
             wizard::open_project_wizard_seeded(EntryKind::Blank, None, paths.to_vec(), cx);
-            window.remove_window();
+            WindowRegistry::close(LAUNCHER_WINDOW_KIND, window, cx);
             return;
         }
         if paths.len() == 1
@@ -454,12 +454,12 @@ impl Launcher {
                 Vec::new(),
                 cx,
             );
-            window.remove_window();
+            WindowRegistry::close(LAUNCHER_WINDOW_KIND, window, cx);
             return;
         }
         if paths.iter().all(|path| path.is_file() || path.is_dir()) {
             wizard::open_project_wizard_seeded(EntryKind::Blank, None, paths.to_vec(), cx);
-            window.remove_window();
+            WindowRegistry::close(LAUNCHER_WINDOW_KIND, window, cx);
         } else {
             self.error = Some("One or more dropped paths no longer exist.".into());
             cx.notify();
@@ -744,7 +744,25 @@ fn create_card(
 }
 
 pub fn open_launcher_window(cx: &mut App) {
+    open_launcher(None, cx);
+}
+
+/// Opens (or focuses) the launcher with `error` shown above the recents list.
+pub fn open_launcher_with_error(error: SharedString, cx: &mut App) {
+    open_launcher(Some(error), cx);
+}
+
+fn open_launcher(error: Option<SharedString>, cx: &mut App) {
     if WindowRegistry::focus_or_clear(LAUNCHER_WINDOW_KIND, cx).is_some() {
+        if let Some(error) = error
+            && let Some(launcher) = WindowRegistry::view(LAUNCHER_WINDOW_KIND, cx)
+                .and_then(|view| view.downcast::<Launcher>().ok())
+        {
+            launcher.update(cx, |launcher, cx| {
+                launcher.error = Some(error);
+                cx.notify();
+            });
+        }
         return;
     }
     let bounds = Bounds::centered(None, size(px(760.0), px(480.0)), cx);
@@ -756,29 +774,16 @@ pub fn open_launcher_window(cx: &mut App) {
 
     // Open synchronously: gpui quits when the window list is empty (non-macOS), so a window
     // spawned from an async task would leave a zero-window gap that kills the app mid-transition.
-    if let Ok(window_handle) = cx.open_window(window_options, |window, cx| {
-        let view = cx.new(|cx| Launcher::new(window, cx));
-        cx.new(|cx| Root::new(view, window, cx))
-    }) {
-        WindowRegistry::register(LAUNCHER_WINDOW_KIND, window_handle.into(), cx);
-    }
-}
-
-/// Opens (or focuses) the launcher with `error` shown above the recents list.
-pub fn open_launcher_with_error(error: SharedString, cx: &mut App) {
-    open_launcher_window(cx);
-    let Some(root) = WindowRegistry::focus_or_clear(LAUNCHER_WINDOW_KIND, cx)
-        .and_then(|handle| handle.downcast::<Root>())
-    else {
-        return;
-    };
-    root.update(cx, |root, _, cx| {
-        if let Ok(launcher) = root.view().clone().downcast::<Launcher>() {
-            launcher.update(cx, |launcher, cx| {
-                launcher.error = Some(error);
-                cx.notify();
-            });
-        }
-    })
-    .ok();
+    WindowRegistry::open(
+        LAUNCHER_WINDOW_KIND,
+        window_options,
+        move |window, cx| {
+            cx.new(|cx| Launcher {
+                error,
+                ..Launcher::new(window, cx)
+            })
+            .into()
+        },
+        cx,
+    );
 }

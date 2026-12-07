@@ -38,7 +38,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use diagnostics::{
     ColumnFinding, ColumnSnapshot, DATASET_MAIN, Diagnostic, DiagnosticGroup, Diagnostics, Fix,

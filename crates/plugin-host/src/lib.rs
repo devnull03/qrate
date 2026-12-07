@@ -363,7 +363,7 @@ fn validate_async(columns: &[ColumnSnapshot], cx: &mut App) {
     let columns_asked = columns.len();
     let task = cx.spawn(async move |cx| {
         cx.background_executor().timer(DEBOUNCE).await;
-        let started = std::time::Instant::now();
+        let started = web_time::Instant::now();
         let found = cx
             .background_spawn(async move {
                 plugins

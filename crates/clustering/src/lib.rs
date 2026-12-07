@@ -9,7 +9,9 @@ use gpui::{App, Global, SharedString};
 use settings::columns::ColumnType;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 pub const VALUE_VARIANTS_NAME: &str = "value variants";
 const SLOW_CLUSTERING: Duration = Duration::from_millis(250);

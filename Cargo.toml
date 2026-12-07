@@ -85,6 +85,8 @@ reqwest_client = { package = "gpui-pre-reqwest-client", version = "=0.3.3" }
 gpui-component = { version = "0.6" }
 # Watches the files folder. gpui-component still carries notify 7 for itself.
 notify = "8"
+# std::time::Instant and SystemTime::now panic in a browser; this is std on the desktop.
+web-time = "1.1"
 gpui-component-assets = { package = "gpui-kit-assets", version = "0.6" }
 dirs = "6"
 log = "0.4"

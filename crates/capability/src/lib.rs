@@ -12,7 +12,9 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use ai::agent::{MAX_MESSAGE_LEN, NoInput, RequestError, TableRevision};
 use gpui::{App, Global, SharedString, Task};
